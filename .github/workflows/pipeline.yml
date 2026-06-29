@@ -1,0 +1,77 @@
+name: Pipeline CI/CD sécurisée
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_NAME: ghcr.io/${{ github.repository }}
+
+jobs:
+  test:
+    name: Tests applicatifs
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@v4
+
+      - name: Installation de Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installation des dépendances
+        run: |
+          pip install -r app/requirements.txt
+
+      - name: Vérification syntaxe Python
+        run: |
+          python -m py_compile app/app.py
+
+  build-scan-push:
+    name: Build, scan et publication image
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@v4
+
+      - name: Connexion au GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build image Docker
+        run: |
+          docker build -t $IMAGE_NAME:latest .
+
+      - name: Scan sécurité Trivy
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ env.IMAGE_NAME }}:latest
+          severity: CRITICAL
+          exit-code: 1
+          ignore-unfixed: true
+
+      - name: Push image Docker
+        run: |
+          docker push $IMAGE_NAME:latest
+
+  deploy:
+    name: Déploiement interne
+    runs-on: self-hosted
+    needs: build-scan-push
+
+    steps:
+      - name: Déploiement sur srv-cicd-prod
+        run: |
+          ssh tony@10.141.1.41 "cd /opt/projet-cicd && docker compose pull && docker compose up -d && curl -f http://localhost:5000/health"
