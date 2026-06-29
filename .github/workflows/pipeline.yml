@@ -66,12 +66,33 @@ jobs:
         run: |
           docker push $IMAGE_NAME:latest
 
-  deploy:
-    name: Déploiement interne
+    deploy:
+    name: Déploiement interne sur srv-cicd-prod
     runs-on: self-hosted
     needs: build-scan-push
 
     steps:
-      - name: Déploiement sur srv-cicd-prod
+      - name: Déploiement sur la VM de production
         run: |
-          ssh tony@10.141.1.41 "cd /opt/projet-cicd && docker compose pull && docker compose up -d && curl -f http://localhost:5000/health"
+          ssh tony@10.141.1.41 '
+            cd /opt/projet-cicd &&
+            docker compose pull &&
+            docker compose up -d &&
+
+            echo "Attente du démarrage de l application..."
+
+            for i in {1..30}; do
+              if curl -fsS http://127.0.0.1:5000/health; then
+                echo "Application opérationnelle"
+                exit 0
+              fi
+
+              echo "Tentative $i/30 : application pas encore prête"
+              sleep 2
+            done
+
+            echo "Erreur : application non joignable après 60 secondes"
+            docker ps -a
+            docker logs app-cicd
+            exit 1
+          '
