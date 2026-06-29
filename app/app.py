@@ -4,7 +4,7 @@ app = Flask(__name__)
 
 @app.route("/")
 def index():
-    return "Application deployee automatiquement via une pipeline CI/CD securisee."
+    return "Application deployee automatiquement via une pipeline CI/CD securisee. Teeeeeeeeeest"
 
 @app.route("/health")
 def health():
