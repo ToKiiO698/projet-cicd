@@ -1,7 +1,7 @@
 services:
   web:
-    build: .
-    container_name: app-cicd-local
+    image: ghcr.io/tokiio698/projet-cicd:latest
+    container_name: app-cicd
     ports:
       - "5000:5000"
     restart: unless-stopped
